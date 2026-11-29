@@ -3,7 +3,8 @@
 Is that flight 1 minute or 5? See the time on the flight map before you click, even for
 routes you've never flown, and get a chime before you land.
 
-For WoW Forever.
+For WoW Forever. Does one job: how long each flight or boat takes. Replaces InFlight
+and Nauticus.
 
 ![The flight map in Stormwind with the mouse on Sentinel Hill, never flown to: before, only its name
 and cost; with Meio Flight Times, "Flight time: ~1:09, lands 12:04 AM (estimate)" under them, and
@@ -43,7 +44,7 @@ what has been learned, `/meioflighttimes forget confirm` starts over (`/flightti
 `/meioflighttimes boats` prints the boat and zeppelin timetable, `boats off` hides the pier
 timers, `boats reset` puts them back in place (drag to move). New and off for now:
 `boats map on` and `boats minimap on` show each timed boat sailing on the world map and
-minimap, with where it's going and when it arrives on hover.
+minimap, with where it's going and when it arrives on hover. New extras start off.
 
 ## Install
 
