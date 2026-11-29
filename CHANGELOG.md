@@ -1,5 +1,11 @@
 # Meio Flight Times
 
+## 1.6.0
+
+- Try it (off for now): `/meioflighttimes boats map on` and `boats minimap on` show each
+  timed boat and zeppelin sailing along its real track; hover for "Boat to Theramore,
+  arrives in 1:20" or how long it stays in port
+
 ## 1.5.0
 
 - Boat and zeppelin timers: by a pier, a bar per route counts down to its next departure

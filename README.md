@@ -41,7 +41,9 @@ lands in ~1:50" to party, raid or instance chat at every take-off in a group;
 `/meioflighttimes tell` posts the time left mid-flight. `/meioflighttimes stats` shows
 what has been learned, `/meioflighttimes forget confirm` starts over (`/flighttimes` works too).
 `/meioflighttimes boats` prints the boat and zeppelin timetable, `boats off` hides the pier
-timers, `boats reset` puts them back in place (drag to move).
+timers, `boats reset` puts them back in place (drag to move). New and off for now:
+`boats map on` and `boats minimap on` show each timed boat sailing on the world map and
+minimap, with where it's going and when it arrives on hover.
 
 ## Install
 

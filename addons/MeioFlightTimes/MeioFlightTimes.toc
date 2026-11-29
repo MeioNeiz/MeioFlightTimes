@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: MeioFlightTimes
-## Notes: Flight times on the flight map and a timer while flying, learned per leg so a route you haven't flown is still timed; when boats and zeppelins leave each dock. /meioflighttimes
-## Version: 1.5.0
+## Notes: Flight times on the flight map and a timer while flying, learned per leg so a route you haven't flown is still timed; when boats and zeppelins leave each dock, and where they are on the map and minimap. /meioflighttimes
+## Version: 1.6.0
 ## Author: MeioNeiz
 ## X-Website: https://github.com/MeioNeiz/MeioFlightTimes
 ## X-License: MIT
@@ -18,3 +18,6 @@ Data.lua
 MeioFlightTimes.lua
 BoatData.lua
 Boats.lua
+BoatPaths.lua
+BoatPins.xml
+BoatPins.lua

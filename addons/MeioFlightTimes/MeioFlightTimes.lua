@@ -841,6 +841,10 @@ local function Help()
         Cmd("/meioflighttimes boats on||off") .. " - timers when you stand by a pier"
             .. " (now " .. (ns.BoatPanelOn() and "on" or "off") .. ")",
         Cmd("/meioflighttimes boats reset") .. " - put the pier timers back",
+        Cmd("/meioflighttimes boats map on||off") .. " - boats and zeppelins on the world map"
+            .. " (now " .. (ns.BoatMapOn() and "on" or "off") .. ")",
+        Cmd("/meioflighttimes boats minimap on||off") .. " - boats and zeppelins on the minimap"
+            .. " (now " .. (ns.BoatMinimapOn() and "on" or "off") .. ")",
         Cmd("/meioflighttimes forget") .. " - forget every learned flight time",
     }) do
         DEFAULT_CHAT_FRAME:AddMessage("  " .. l)
@@ -859,7 +863,7 @@ end
 SLASH_MEIOFLIGHTTIMES1 = "/meioflighttimes"
 SLASH_MEIOFLIGHTTIMES2 = "/flighttimes"
 SlashCmdList.MEIOFLIGHTTIMES = function(msg)
-    local cmd, arg = (msg or ""):lower():match("^%s*(%S*)%s*(%S*)")
+    local cmd, arg, arg2 = (msg or ""):lower():match("^%s*(%S*)%s*(%S*)%s*(%S*)")
     if cmd == "" or cmd == "help" or cmd == "?" then
         Help()
     elseif cmd == "stats" then
@@ -880,7 +884,7 @@ SlashCmdList.MEIOFLIGHTTIMES = function(msg)
         Say(lead and ("chime %ds before landing"):format(lead) or "no chime before landing")
         if lead then PlaySound(CHIME_SOUND, "Master") end
     elseif cmd == "boats" or cmd == "boat" then
-        ns.BoatsSlash(arg)
+        ns.BoatsSlash(arg, arg2)
     elseif cmd == "tell" then
         if cur then Announce(cur) else Say("not on a flight") end
     elseif cmd == "announce" then

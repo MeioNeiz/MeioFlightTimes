@@ -1,0 +1,11 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+  <!-- own template, so our pins get their own pool; hover only, clicks stay the map's -->
+  <Frame name="MeioFlightTimesBoatPinTemplate" mixin="MeioFlightTimesBoatPinMixin" enableMouseMotion="true" enableMouseClicks="false" virtual="true">
+    <Size x="20" y="20"/>
+    <Layers>
+      <Layer level="ARTWORK">
+        <Texture parentKey="Icon" setAllPoints="true"/>
+      </Layer>
+    </Layers>
+  </Frame>
+</Ui>

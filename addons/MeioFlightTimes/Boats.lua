@@ -66,6 +66,7 @@ local function Mine(id)
     local f = BOATS[id][2]
     return f == "Neutral" or f == UnitFactionGroup("player")
 end
+ns.BoatMine = Mine
 
 -- seconds into the cycle, or nil while not learned
 local function Cycle(id)
@@ -73,6 +74,7 @@ local function Cycle(id)
     if not (rec and rec.at) then return end
     return (Now() - rec.at) % BOATS[id][3]
 end
+ns.BoatCycle = Cycle
 
 -- for dock i of route id: docked (true/false), seconds until it leaves, seconds until it
 -- arrives (0 when docked)
@@ -423,9 +425,11 @@ local function RegisterBroker()
     end
 end
 
--- slash: /meioflighttimes boats [on|off|reset]
-function ns.BoatsSlash(arg)
-    if arg == "on" or arg == "off" then
+-- slash: /meioflighttimes boats [on|off|reset|map on|off|minimap on|off]
+function ns.BoatsSlash(arg, arg2)
+    if arg == "map" or arg == "minimap" then
+        ns.BoatPinsSlash(arg, arg2)
+    elseif arg == "on" or arg == "off" then
         if arg == "on" then db.boatPanel = nil else db.boatPanel = false end
         Say("dock timers near a pier " .. (arg == "on" and GREEN .. "on|r" or RED .. "off|r"))
         Tick()
