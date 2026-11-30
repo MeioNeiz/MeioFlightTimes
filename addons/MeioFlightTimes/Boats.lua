@@ -389,22 +389,42 @@ local function Tick()
 end
 ns.BoatTick = Tick
 
--- dockmasters on Zephras Isle and in Dalaran call each arrival
+-- dockmasters on Zephras Isle and in Dalaran call each arrival. Laurain follows hers with a
+-- flavour line a few seconds later, so where the English words can't single out the call
+-- (other clients), only an NPC's first line after a quiet spell counts
 local CALLS = {
-    { sender = "Windshapers Dockmaster", word = "Skycutter", id = 12, i = 1 },
-    { sender = "High Order Dockmaster", word = "just arrived", id = 13, i = 1 },
-    { sender = "Arcanist Laurain", word = "just arrived", id = 13, i = 2 },
+    [275270] = { sender = "Windshapers Dockmaster", word = "Skycutter", id = 12, i = 1 },
+    [275269] = { sender = "High Order Dockmaster", word = "just arrived", id = 13, i = 1 },
+    [256306] = { sender = "Arcanist Laurain", word = "just arrived", id = 13, i = 2 },
 }
+local QUIET = 60
+local lastLine = {}
 
-local function OnCall(msg, sender)
-    if not (canaccess(msg) and canaccess(sender)) then return end
-    if type(msg) ~= "string" or type(sender) ~= "string" then return end
-    for _, c in ipairs(CALLS) do
-        if sender == c.sender and msg:find(c.word, 1, true) and BOATS[c.id] then
-            Anchor(c.id, Now() - Dock(c.id, c.i).arrive, "call")
+local function Caller(sender, guid)
+    if type(guid) == "string" and canaccess(guid) then
+        local kind, _, _, _, _, npc = strsplit("-", guid)
+        if kind == "Creature" then return tonumber(npc) end
+    end
+    if type(sender) ~= "string" or not canaccess(sender) then return end
+    for npc, c in pairs(CALLS) do
+        if sender == c.sender then return npc end
+    end
+end
+
+local function OnCall(msg, sender, ...)
+    local npc = Caller(sender, select(10, ...))
+    local c = npc and CALLS[npc]
+    if not (c and BOATS[c.id]) then return end
+    local t, last = GetTime(), lastLine[npc]
+    lastLine[npc] = t
+    if GetLocale() == "enUS" then
+        if type(msg) ~= "string" or not canaccess(msg) or not msg:find(c.word, 1, true) then
             return
         end
+    elseif last and t - last < QUIET then
+        return
     end
+    Anchor(c.id, Now() - Dock(c.id, c.i).arrive, "call")
 end
 
 local function RegisterBroker()

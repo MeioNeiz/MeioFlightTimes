@@ -1,5 +1,11 @@
 # Meio Flight Times
 
+## 1.6.1
+
+- Non-English clients: flight times for routes you haven't flown, Frequent Flier speed, and
+  the "learn this flight point" hint now work; flight points show in your client's language
+- Boat timers re-sync from the dockmasters' arrival calls on every client language
+
 ## 1.6.0
 
 - Try it (off for now): `/meioflighttimes boats map on` and `boats minimap on` show each

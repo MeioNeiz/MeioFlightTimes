@@ -92,11 +92,61 @@ local function FlareTimes()
     return g and g.flightTimes
 end
 
--- the game's flight points by name; Alliance and Horde each have their own at shared towns
-local idsByName = {}
-for id, n in pairs(NODES) do
-    idsByName[n[1]] = idsByName[n[1]] or {}
-    table.insert(idsByName[n[1]], id)
+-- the game's flight points by name; Alliance and Horde each have their own at shared towns.
+-- Data.lua names are English: the client's own names come from the taxi map APIs by node
+-- ID, and the routes and learned times use those
+local idsByName, localName = {}, {}
+local function AddName(id, name)
+    if not (name and NODES[id]) then return end
+    local list = idsByName[name] or {}
+    idsByName[name] = list
+    for _, v in ipairs(list) do
+        if v == id then return end
+    end
+    list[#list + 1] = id
+end
+for id, n in pairs(NODES) do AddName(id, n[1]) end
+
+local function LearnNames(list)
+    for _, n in ipairs(list or {}) do
+        if n.nodeID and n.name and NODES[n.nodeID] and localName[n.nodeID] ~= n.name then
+            localName[n.nodeID] = n.name
+            AddName(n.nodeID, n.name)
+            if db then
+                if db.nodeLocale ~= GetLocale() then
+                    db.nodeNames, db.nodeLocale = {}, GetLocale()
+                end
+                db.nodeNames[n.nodeID] = n.name
+            end
+        end
+    end
+end
+
+-- Eastern Kingdoms and Kalimdor: every point, learned or not, in the client's language
+local CONTINENT_MAPS = { 1415, 1414 }
+local namesRead
+local function ReadNames()
+    if namesRead or not db then return end
+    -- before login the map APIs may answer empty; after it, an empty answer stays empty
+    namesRead = IsLoggedIn()
+    if db.nodeLocale == GetLocale() then
+        for id, name in pairs(db.nodeNames or {}) do
+            if NODES[id] then
+                localName[id] = name
+                AddName(id, name)
+            end
+        end
+    end
+    if not (C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap) then return end
+    for _, map in ipairs(CONTINENT_MAPS) do
+        local ok, list = pcall(C_TaxiMap.GetTaxiNodesForMap, map)
+        if ok then LearnNames(list) end
+    end
+end
+
+local function NodeName(id)
+    ReadNames()
+    return localName[id] or NODES[id][1]
 end
 
 local function Faction()
@@ -105,6 +155,7 @@ local function Faction()
 end
 
 local function NodeID(name)
+    if name and not idsByName[name] then ReadNames() end
     local list = name and idsByName[name]
     if not list then return end
     local mine = Faction()
@@ -248,7 +299,9 @@ end
 local function Nodes(map)
     local bySlot, byName = {}, {}
     local ok, list = pcall(C_TaxiMap.GetAllTaxiNodes, map)
-    for _, n in ipairs(ok and list or {}) do
+    list = ok and list or {}
+    LearnNames(list)
+    for _, n in ipairs(list) do
         local p = n.position
         if n.slotIndex and p and p.x then
             local node = { name = n.name, x = p.x, y = p.y }
@@ -601,7 +654,7 @@ local function Quickest(from, to, usable, T, L)
         for v in pairs(LEGS[u] or {}) do
             if usable[v] and not done[v] then
                 local role = (u == from and "t" or "p") .. (v == to and "l" or "p")
-                local s = LegTime(NODES[u][1], NODES[v][1], role, T, L)
+                local s = LegTime(NodeName(u), NodeName(v), role, T, L)
                 if s and (not dist[v] or du + s < dist[v]) then dist[v], prev[v] = du + s, u end
             end
         end
@@ -653,8 +706,9 @@ ns.Detour = Detour
 -- the unlearned point, marked on the flight map while its hint shows
 
 local function PointName(id)
-    local name = NODES[id][1]:gsub(", ", " (", 1)
-    if name ~= NODES[id][1] then name = name .. ")" end
+    local full = NodeName(id)
+    local name = full:gsub(", ", " (", 1)
+    if name ~= full then name = name .. ")" end
     return name
 end
 
@@ -755,7 +809,7 @@ local function ShowMark(id, info)
     mark:ClearAllPoints()
     mark:SetPoint("CENTER", canvas, "TOPLEFT", x * canvas:GetWidth() / s,
         -y * canvas:GetHeight() / s)
-    mark.Label:SetText("Learn " .. ShortName(NODES[id][1]))
+    mark.Label:SetText("Learn " .. ShortName(NodeName(id)))
     mark:Show()
     mark.Glow:Play()
 end
