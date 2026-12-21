@@ -45,7 +45,17 @@ ns.Clock = Clock
 
 -- the wall clock time secs from now, in the minimap clock's 12 or 24 hour style
 local function LandsAt(secs)
-    local t = date("*t", time() + math.floor(secs + 0.5))
+    local now, delta = time(), math.floor(secs + 0.5)
+    local t = date("*t", now + delta)
+    if not GetCVarBool("timeMgrUseLocalTime") and GetGameTime then
+        local h, m = GetGameTime()
+        if h and m then
+            -- GetGameTime has minute precision: the server clock gives the seconds
+            local sec = (GetServerTime and GetServerTime() or now) % 60
+            local minutes = h * 60 + m + math.floor((sec + delta) / 60)
+            t.hour, t.min = math.floor(minutes / 60) % 24, minutes % 60
+        end
+    end
     if GetCVarBool("timeMgrUseMilitaryTime") then return ("%02d:%02d"):format(t.hour, t.min) end
     return ("%d:%02d %s"):format((t.hour - 1) % 12 + 1, t.min, t.hour < 12 and "AM" or "PM")
 end
@@ -332,12 +342,17 @@ local function Route(slot)
     return path, slots
 end
 
-local function Lookup(slot)
+-- nodes: the map's { map, bySlot, byName } when the caller looks up many slots at once
+local function Lookup(slot, nodes)
     local path, slots = Route(slot)
     if not path then return end
-    local map = TaxiMapID()
-    local bySlot, byName = {}, {}
-    if map and C_TaxiMap and C_TaxiMap.GetAllTaxiNodes then bySlot, byName = Nodes(map) end
+    local map, bySlot, byName
+    if nodes then
+        map, bySlot, byName = nodes[1], nodes[2], nodes[3]
+    else
+        map, bySlot, byName = TaxiMapID(), {}, {}
+        if map and C_TaxiMap and C_TaxiMap.GetAllTaxiNodes then bySlot, byName = Nodes(map) end
+    end
     local seconds, how = Estimate(path, map, byName)
     return { path = path, slots = slots, map = map, bySlot = bySlot, est = seconds,
              how = how }
@@ -838,6 +853,65 @@ local function AddTooltipLine(slot)
     return info, id
 end
 
+-- a time under every reachable point on the flight map, so routes compare at a glance; off
+-- until its size is checked in game at every zoom
+
+local function LabelsOn() return db and db.labels == true end
+local LABEL_PX = 12
+
+-- pins shrink with the map's zoom; the time keeps one size on screen
+local function SizeLabel(pin)
+    local fs = pin.meioFlightTime
+    local ui, own = UIParent:GetEffectiveScale(), pin:GetEffectiveScale()
+    if not (fs and own and own > 0) then return end
+    local size = math.max(6, math.min(40, LABEL_PX * ui / own))
+    local font = fs:GetFont() or STANDARD_TEXT_FONT
+    fs:SetFont(font, size, "OUTLINE")
+end
+
+local function SizeLabels()
+    local fm = _G.FlightMapFrame
+    if not (fm and fm:IsShown() and fm.EnumeratePinsByTemplate) then return end
+    for pin in fm:EnumeratePinsByTemplate("FlightMap_FlightPointPinTemplate") do
+        if pin.meioFlightTime and pin.meioFlightTime:IsShown() then SizeLabel(pin) end
+    end
+end
+
+local function RefreshLabels()
+    local fm = _G.FlightMapFrame
+    if not (db and fm and fm:IsShown() and fm.EnumeratePinsByTemplate) then return end
+    local nodes
+    for pin in fm:EnumeratePinsByTemplate("FlightMap_FlightPointPinTemplate") do
+        local data, info = pin.taxiNodeData, nil
+        if LabelsOn() and data and data.state == Enum.FlightPathState.Reachable then
+            if not nodes then
+                local map = TaxiMapID()
+                nodes = { map, Nodes(map) }
+            end
+            info = Lookup(data.slotIndex, nodes)
+        end
+        if info and info.est then
+            local fs = pin.meioFlightTime
+            if not fs then
+                fs = pin:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
+                fs:SetPoint("TOP", pin, "BOTTOM", 0, 3)
+                pin.meioFlightTime = fs
+            end
+            fs:SetText((info.how == "flown" and "" or "~") .. Clock(info.est))
+            fs:Show()
+            SizeLabel(pin)
+        elseif pin.meioFlightTime then
+            pin.meioFlightTime:Hide()
+        end
+    end
+end
+ns.RefreshLabels = RefreshLabels
+
+function ns.SetLabels(on)
+    db.labels = on or nil
+    RefreshLabels()
+end
+
 local function OnTake(slot)
     if not db then return end
     pending = Lookup(slot)
@@ -873,7 +947,16 @@ local function HookTaxi()
             end)
             if mixin.OnMouseLeave then hooksecurefunc(mixin, "OnMouseLeave", HideMark) end
         end
-        if _G.FlightMapFrame then _G.FlightMapFrame:HookScript("OnHide", HideMark) end
+        local fm = _G.FlightMapFrame
+        if fm then
+            fm:HookScript("OnHide", HideMark)
+            -- pins are laid out on open; the times follow a frame later
+            fm:HookScript("OnShow", function()
+                C_Timer.After(0, RefreshLabels)
+                C_Timer.After(0.3, RefreshLabels)
+            end)
+            if fm.OnCanvasScaleChanged then hooksecurefunc(fm, "OnCanvasScaleChanged", SizeLabels) end
+        end
     end)
 end
 
@@ -885,6 +968,8 @@ local function Help()
     Say("flight times learned per leg, so a route you haven't flown is still timed; boat and"
         .. " zeppelin departures")
     for _, l in ipairs({
+        Cmd("/meioflighttimes labels on||off") .. " - flight time under every point on the"
+            .. " flight map (now " .. (LabelsOn() and "on" or "off") .. ")",
         Cmd("/meioflighttimes stats") .. " - what has been learned so far",
         Cmd("/meioflighttimes chime off||on||<seconds>") .. " - the chime before landing"
             .. " (now " .. (ChimeLead() and ChimeLead() .. "s" or "off") .. ")",
@@ -900,6 +985,8 @@ local function Help()
         Cmd("/meioflighttimes boats minimap on||off") .. " - boats and zeppelins on the minimap"
             .. " (now " .. (ns.BoatMinimapOn() and "on" or "off") .. ")",
         Cmd("/meioflighttimes forget") .. " - forget every learned flight time",
+        Cmd("/meioflighttimes settings") .. " - open the Settings panel",
+        "Settings: Esc > Options > AddOns > MeioFlightTimes",
     }) do
         DEFAULT_CHAT_FRAME:AddMessage("  " .. l)
     end
@@ -918,8 +1005,18 @@ SLASH_MEIOFLIGHTTIMES1 = "/meioflighttimes"
 SLASH_MEIOFLIGHTTIMES2 = "/flighttimes"
 SlashCmdList.MEIOFLIGHTTIMES = function(msg)
     local cmd, arg, arg2 = (msg or ""):lower():match("^%s*(%S*)%s*(%S*)%s*(%S*)")
-    if cmd == "" or cmd == "help" or cmd == "?" then
+    if cmd == "help" or cmd == "?" then
         Help()
+    elseif cmd == "" or cmd == "settings" or cmd == "options" then
+        if not ns.OpenSettings() then Help() end
+    elseif cmd == "labels" then
+        if arg ~= "on" and arg ~= "off" then
+            Say("labels: on or off")
+            return
+        end
+        ns.SetLabels(arg == "on")
+        Say("flight time under every point on the flight map "
+            .. (arg == "on" and "|cff80ff80on|r" or "|cffff8080off|r"))
     elseif cmd == "stats" then
         Stats()
     elseif cmd == "chime" then
@@ -927,9 +1024,9 @@ SlashCmdList.MEIOFLIGHTTIMES = function(msg)
         if arg == "off" then
             db.chime = false
         elseif arg == "on" then
-            db.chime = nil
+            db.chime, db.chimeLast = nil, nil
         elseif n and n >= 5 and n <= 300 then
-            db.chime = math.floor(n)
+            db.chime, db.chimeLast = math.floor(n), math.floor(n)
         else
             Say("chime: off, on, or seconds before landing (5 to 300)")
             return
@@ -942,10 +1039,8 @@ SlashCmdList.MEIOFLIGHTTIMES = function(msg)
     elseif cmd == "tell" then
         if cur then Announce(cur) else Say("not on a flight") end
     elseif cmd == "announce" then
-        if arg == "on" then
-            db.announce = true
-        elseif arg == "off" then
-            db.announce = nil
+        if arg == "on" or arg == "off" then
+            db.announce = arg == "on" or nil
         else
             Say("announce: on or off")
             return
@@ -992,4 +1087,93 @@ f:SetScript("OnEvent", function(self, event, name, isReload)
         C_Timer.After(10.5, Check)
     end
     C_Timer.After(0.2, Check)
+end)
+
+-- Settings panel (Esc > Options > AddOns > MeioFlightTimes); each box matches a slash toggle
+
+local category
+
+local function RegisterSettings()
+    if category or not (Settings and Settings.RegisterVerticalLayoutCategory) then return end
+    local layout
+    category, layout = Settings.RegisterVerticalLayoutCategory("MeioFlightTimes")
+    local function Header(title, tip)
+        if layout and CreateSettingsListSectionHeaderInitializer then
+            layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(title, tip))
+        end
+    end
+    local function Checkbox(key, label, default, get, set, tip, slash)
+        local setting = Settings.RegisterProxySetting(category, "MEIOFLIGHTTIMES_" .. key,
+            Settings.VarType.Boolean, label, default, get, set)
+        Settings.CreateCheckbox(category, setting, tip .. " (/meioflighttimes " .. slash .. ")")
+    end
+
+    Header("Flight map", "Times on the map at a flight master.")
+    Checkbox("LABELS", "Times on map", false, LabelsOn, ns.SetLabels,
+        "The flight time under every point you can fly to, \"~\" when estimated. Hover one"
+            .. " for the clock time you land and the flight point worth learning on the way.",
+        "labels on||off")
+
+    Header("While flying", "The timer, the chime and your group.")
+    Checkbox("CHIME", "Landing chime", true, function() return ChimeLead() ~= nil end,
+        function(v)
+            -- the slider's seconds survive switching the chime off and on
+            if v then
+                local last = db.chimeLast
+                db.chime = last and last ~= CHIME_LEAD and last or nil
+            else
+                db.chimeLast, db.chime = ChimeLead(), false
+            end
+        end,
+        "An alarm sound and a flashing taskbar icon shortly before you land.",
+        "chime on||off")
+    if Settings.CreateSlider and Settings.CreateSliderOptions then
+        local lead = Settings.RegisterProxySetting(category, "MEIOFLIGHTTIMES_CHIME_LEAD",
+            Settings.VarType.Number, "Chime seconds", CHIME_LEAD,
+            function() return ChimeLead() or db.chimeLast or CHIME_LEAD end,
+            function(v)
+                v = math.floor(v + 0.5)
+                db.chimeLast = v
+                if db.chime ~= false then db.chime = v ~= CHIME_LEAD and v or nil end
+            end)
+        local options = Settings.CreateSliderOptions(5, 300, 5)
+        if options.SetLabelFormatter and MinimalSliderWithSteppersMixin then
+            options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right,
+                function(v) return ("%ds"):format(v) end)
+        end
+        Settings.CreateSlider(category, lead, options,
+            "How long before landing the chime sounds. (/meioflighttimes chime <seconds>)")
+    end
+    Checkbox("ANNOUNCE", "Tell my group", false,
+        function() return db.announce == true end,
+        function(v) db.announce = v or nil end,
+        "In a party or raid, posts where you are flying and when you land as you take off."
+            .. " Nothing is posted when you fly alone.", "announce on||off")
+
+    Header("Boats and zeppelins", "Departures learned from rides and dockmasters.")
+    Checkbox("BOATS", "Timers by a pier", true, ns.BoatPanelOn, ns.SetBoatPanel,
+        "When you stand by a pier, a bar per boat or zeppelin: in port, leaving, or how long"
+            .. " until it docks.", "boats on||off")
+    Checkbox("BOAT_MAP", "On the world map", false, ns.BoatMapOn,
+        function(v) ns.SetBoatPins("map", v) end,
+        "Where each timed boat and zeppelin is right now, moving on the world map.",
+        "boats map on||off")
+    Checkbox("BOAT_MINIMAP", "On the minimap", false, ns.BoatMinimapOn,
+        function(v) ns.SetBoatPins("minimap", v) end,
+        "Boats and zeppelins coming in, on the minimap when you are near their route.",
+        "boats minimap on||off")
+    Settings.RegisterAddOnCategory(category)
+end
+
+function ns.OpenSettings()
+    if not category then return false end
+    Settings.OpenToCategory(category:GetID())
+    return true
+end
+
+local sf = CreateFrame("Frame")
+sf:RegisterEvent("PLAYER_LOGIN")
+sf:SetScript("OnEvent", function()
+    local ok, err = pcall(RegisterSettings)
+    if not ok then geterrorhandler()(err) end
 end)

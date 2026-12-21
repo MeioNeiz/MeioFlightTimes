@@ -450,9 +450,8 @@ function ns.BoatsSlash(arg, arg2)
     if arg == "map" or arg == "minimap" then
         ns.BoatPinsSlash(arg, arg2)
     elseif arg == "on" or arg == "off" then
-        if arg == "on" then db.boatPanel = nil else db.boatPanel = false end
+        ns.SetBoatPanel(arg == "on")
         Say("dock timers near a pier " .. (arg == "on" and GREEN .. "on|r" or RED .. "off|r"))
-        Tick()
     elseif arg == "reset" then
         db.boatPos = nil
         if panel then Place() end
@@ -462,6 +461,10 @@ function ns.BoatsSlash(arg, arg2)
     end
 end
 function ns.BoatPanelOn() return db.boatPanel ~= false end
+function ns.SetBoatPanel(on)
+    if on then db.boatPanel = nil else db.boatPanel = false end
+    Tick()
+end
 
 -- Blizzard's addon button by the minimap
 function MeioFlightTimes_OnAddonCompartmentClick() PrintTimetable() end

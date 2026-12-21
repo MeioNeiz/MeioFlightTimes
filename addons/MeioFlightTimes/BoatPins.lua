@@ -323,13 +323,17 @@ function ns.BoatPinsSlash(which, arg)
         return
     end
     local on = arg == "on"
+    ns.SetBoatPins(which, on)
+    Say("boats and zeppelins on the " .. (which == "map" and "world map " or "minimap ")
+        .. OnOff(on))
+end
+
+function ns.SetBoatPins(which, on)
     if which == "map" then
         ns.db.boatMap = on or nil
-        Say("boats and zeppelins on the world map " .. OnOff(on))
         if provider and map:IsShown() then provider:RefreshAllData() end
     else
         ns.db.boatMinimap = on or nil
-        Say("boats and zeppelins on the minimap " .. OnOff(on))
         NearPass()
     end
 end

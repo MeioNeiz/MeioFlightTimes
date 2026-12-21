@@ -1,5 +1,14 @@
 # Meio Flight Times
 
+## 1.7.0
+
+- Settings panel: Esc > Options > AddOns > MeioFlightTimes, or `/meioflighttimes`, with the
+  chime and its seconds, group messages and boat timers (`/meioflighttimes help` lists the
+  commands)
+- Landing times follow your minimap clock: realm time or local time, 12 or 24 hour
+- Try it (off for now): `/meioflighttimes labels on` puts the flight time under every point
+  you can fly to on the flight map, `~` for an estimate
+
 ## 1.6.1
 
 - Non-English clients: flight times for routes you haven't flown, Frequent Flier speed, and

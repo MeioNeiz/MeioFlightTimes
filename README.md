@@ -19,7 +19,8 @@ paths, and each flight you take is timed leg by leg so they get closer to your o
   flown
 - Names the flight point worth learning when a route detours: "Learn Talrendis Point
   (Azshara): ~6:10, 7:10 faster", and marks it on the flight map
-- The clock time you land at, on the tooltip and the timer bar
+- The clock time you land at, on the tooltip and the timer bar, in realm or local time as
+  your minimap clock shows it
 - A timer bar while flying, counting down to landing (move it with Edit Mode's Timer Bars)
 - A chime just before you land, flashing the taskbar if the game is in the background
 - Stays right when a newly learned flight point changes a route
@@ -44,7 +45,11 @@ what has been learned, `/meioflighttimes forget confirm` starts over (`/flightti
 `/meioflighttimes boats` prints the boat and zeppelin timetable, `boats off` hides the pier
 timers, `boats reset` puts them back in place (drag to move). New and off for now:
 `boats map on` and `boats minimap on` show each timed boat sailing on the world map and
-minimap, with where it's going and when it arrives on hover. New extras start off.
+minimap, with where it's going and when it arrives on hover. `labels on` puts the flight
+time under every point you can fly to on the flight map. New extras start off.
+
+Settings: Esc > Options > AddOns > MeioFlightTimes, or `/meioflighttimes`;
+`/meioflighttimes help` lists the commands.
 
 ## Install
 
