@@ -308,6 +308,7 @@ end
 -- slot -> { name, x, y } and name -> the same, for the nodes on map
 local function Nodes(map)
     local bySlot, byName = {}, {}
+    if not C_TaxiMap then return bySlot, byName end
     local ok, list = pcall(C_TaxiMap.GetAllTaxiNodes, map)
     list = ok and list or {}
     LearnNames(list)
@@ -735,15 +736,16 @@ local function ClientPos(n, map)
     if ok and pos and pos.x then return pos.x, pos.y end
 end
 
-local function MapPos(id, info)
+local function MapPos(id, map, bySlot)
     local n = NODES[id]
-    local x, y = ClientPos(n, info.map)
+    local x, y
+    if map then x, y = ClientPos(n, map) end
     if x then
         -- trusted once it puts a known point where the flight map draws it
-        for _, node in pairs(info.bySlot) do
+        for _, node in pairs(bySlot) do
             local known = NodeID(node.name)
             if known and NODES[known][3] == n[3] then
-                local kx, ky = ClientPos(NODES[known], info.map)
+                local kx, ky = ClientPos(NODES[known], map)
                 if kx and math.abs(kx - node.x) + math.abs(ky - node.y) < 0.02 then
                     return x, y
                 end
@@ -752,7 +754,7 @@ local function MapPos(id, info)
         end
     end
     local pts = {}
-    for _, node in pairs(info.bySlot) do
+    for _, node in pairs(bySlot) do
         local known = NodeID(node.name)
         if known and NODES[known][3] == n[3] then
             pts[#pts + 1] = { NODES[known][5], node.x, NODES[known][4], node.y }
@@ -772,6 +774,19 @@ local function MapPos(id, info)
     local ax, bx = Fit(1, 2)
     local ay, by = Fit(3, 4)
     if ax and ay then return ax + bx * n[5], ay + by * n[4] end
+end
+
+local function TaxiPositions()
+    local bySlot = {}
+    for slot = 1, NumTaxiNodes() do
+        if TaxiNodeGetType(slot) ~= "NONE" then
+            local x, y = TaxiNodePosition(slot)
+            if x and y then
+                bySlot[slot] = { name = TaxiNodeName(slot), x = x, y = y }
+            end
+        end
+    end
+    return bySlot
 end
 
 local mark
@@ -811,19 +826,28 @@ local function HideMark()
 end
 
 local function ShowMark(id, info)
-    local fm = _G.FlightMapFrame
-    local canvas = fm and fm:IsShown() and fm.GetCanvas and fm:GetCanvas()
-    if not (canvas and info.map) then return end
-    local x, y = MapPos(id, info)
+    local parent, art, s, x, y
+    if TaxiFrame and TaxiFrame:IsShown() then
+        parent, art, s = TaxiRouteMap, TaxiFrame.MapTexture or TaxiFrame.InsetBg, 1
+        if not (parent and art) then return end
+        -- The taxi art has its own coordinates, so only the straight fit applies.
+        x, y = MapPos(id, nil, TaxiPositions())
+    else
+        local fm = _G.FlightMapFrame
+        local canvas = fm and fm:IsShown() and fm.GetCanvas and fm:GetCanvas()
+        if not (canvas and info.map) then return end
+        parent, art = canvas, canvas
+        -- a steady size on screen at any zoom, as the game's own pins
+        s = 1 / (fm.GetCanvasScale and fm:GetCanvasScale() or 1)
+        x, y = MapPos(id, info.map, info.bySlot)
+    end
     if not (x and x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
-    if not mark then BuildMark(canvas) end
-    mark:SetParent(canvas)
-    -- a steady size on screen at any zoom, as the game's own pins
-    local s = 1 / (fm.GetCanvasScale and fm:GetCanvasScale() or 1)
+    if not mark then BuildMark(parent) end
+    mark:SetParent(parent)
     mark:SetScale(s)
     mark:ClearAllPoints()
-    mark:SetPoint("CENTER", canvas, "TOPLEFT", x * canvas:GetWidth() / s,
-        -y * canvas:GetHeight() / s)
+    mark:SetPoint("CENTER", art, "TOPLEFT", x * art:GetWidth() / s,
+        -y * art:GetHeight() / s)
     mark.Label:SetText("Learn " .. ShortName(NodeName(id)))
     mark:Show()
     mark.Glow:Play()
@@ -878,17 +902,17 @@ local function SizeLabels()
 end
 
 local function RefreshLabels()
-    local fm = _G.FlightMapFrame
-    if not (db and fm and fm:IsShown() and fm.EnumeratePinsByTemplate) then return end
+    if not db then return end
+    local on = LabelsOn()
     local nodes
-    for pin in fm:EnumeratePinsByTemplate("FlightMap_FlightPointPinTemplate") do
-        local data, info = pin.taxiNodeData, nil
-        if LabelsOn() and data and data.state == Enum.FlightPathState.Reachable then
+    local function Label(pin, slot)
+        local info
+        if slot then
             if not nodes then
                 local map = TaxiMapID()
                 nodes = { map, Nodes(map) }
             end
-            info = Lookup(data.slotIndex, nodes)
+            info = Lookup(slot, nodes)
         end
         if info and info.est then
             local fs = pin.meioFlightTime
@@ -903,6 +927,20 @@ local function RefreshLabels()
         elseif pin.meioFlightTime then
             pin.meioFlightTime:Hide()
         end
+    end
+    if TaxiFrame and TaxiFrame:IsShown() then
+        for slot = 1, NumTaxiNodes() do
+            local button = _G["TaxiButton" .. slot]
+            local reachable = on and TaxiNodeGetType(slot) == "REACHABLE"
+            if button then Label(button, reachable and slot) end
+        end
+    end
+    local fm = _G.FlightMapFrame
+    if not (fm and fm:IsShown() and fm.EnumeratePinsByTemplate) then return end
+    for pin in fm:EnumeratePinsByTemplate("FlightMap_FlightPointPinTemplate") do
+        local data = pin.taxiNodeData
+        local reachable = on and data and data.state == Enum.FlightPathState.Reachable
+        Label(pin, reachable and data.slotIndex)
     end
 end
 ns.RefreshLabels = RefreshLabels
@@ -928,12 +966,28 @@ local function HookTaxi()
             if cur then cur.keep, cur.cut = false, GetTime() end
         end)
     end
-    if TaxiNodeOnButtonEnter then
-        hooksecurefunc("TaxiNodeOnButtonEnter", function(button)
-            if button and TaxiNodeGetType(button:GetID()) == "REACHABLE" then
-                AddTooltipLine(button:GetID())
-            end
-        end)
+    if TaxiFrame then
+        TaxiFrame:HookScript("OnShow", RefreshLabels)
+        TaxiFrame:HookScript("OnHide", HideMark)
+    end
+    local function OnEnter(button)
+        HideMark()
+        if button and TaxiNodeGetType(button:GetID()) == "REACHABLE" then
+            local info, id = AddTooltipLine(button:GetID())
+            if id then ShowMark(id, info) end
+        end
+    end
+    local buttons = _G.TaxiButtonMixin
+    if buttons and type(buttons.OnEnter) == "function" then
+        hooksecurefunc(buttons, "OnEnter", OnEnter)
+        if type(buttons.OnLeave) == "function" then
+            hooksecurefunc(buttons, "OnLeave", HideMark)
+        end
+    elseif type(TaxiNodeOnButtonEnter) == "function" then
+        hooksecurefunc("TaxiNodeOnButtonEnter", OnEnter)
+        if type(TaxiNodeOnButtonLeave) == "function" then
+            hooksecurefunc("TaxiNodeOnButtonLeave", HideMark)
+        end
     end
     EventUtil.ContinueOnAddOnLoaded("Blizzard_FlightMap", function()
         local mixin = _G.FlightMap_FlightPointPinMixin

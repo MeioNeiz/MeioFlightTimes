@@ -1,5 +1,14 @@
 # Meio Flight Times
 
+## 1.7.1
+
+- Fixed: `/meioflighttimes labels on` (Times on map in Settings) showed nothing on Forever's
+  flight map. Each point you can fly to now has its time under it. Still off until you turn
+  it on
+- Fixed: the flight point worth learning ("Learn Talrendis Point") is now marked on the
+  flight map while you hover the route, as described; it never showed before
+- Ready for the flight map changes on the 1.60.2 test realm
+
 ## 1.7.0
 
 - Settings panel: Esc > Options > AddOns > MeioFlightTimes, or `/meioflighttimes`, with the
