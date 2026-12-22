@@ -7,7 +7,7 @@ For WoW Forever. Does one job: how long each flight or boat takes. Replaces InFl
 and Nauticus.
 
 ![The flight map in Stormwind with the mouse on Sentinel Hill, never flown to: before, only its name
-and cost; with Meio Flight Times, "Flight time: ~1:09, lands 12:04 AM (estimate)" under them, and
+and cost; with Meio Flight Times, "Flight time: ~1:18, lands 12:04 AM (estimate)" under them, and
 the timer bar on the flight there](docs/before-after.png)
 
 ## What it does
@@ -21,7 +21,7 @@ paths, and each flight you take is timed leg by leg so they get closer to your o
   flight time under every point you can fly to. Off by default
 
 ![Eastern Kingdoms on the flight map in Stormwind, a time under each point: Ironforge ~4:19,
-Lakeshire ~1:53, Sentinel Hill ~1:09, and Darkshire 1:50, already flown](docs/labels.png)
+Lakeshire ~1:53, Sentinel Hill ~1:18, and Darkshire 1:50, already flown](docs/labels.png)
 
 - Names the flight point worth learning when a route detours: "Learn Talrendis Point
   (Azshara): ~6:10, 7:10 faster", and marks it on the flight map
