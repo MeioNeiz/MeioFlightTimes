@@ -1,6 +1,6 @@
 {
   "title": "Meio Flight Times",
-  "summary": "Shows flight times on the map before you fly, even new routes; chimes before landing.",
+  "summary": "Shows flight times on the map before you fly, then a flight timer counts down to landing.",
   "cfCategory": "Map & Minimap",
   "cfExtra": [],
   "wagoCategories": [
@@ -11,6 +11,11 @@
       "file": "before-after.png",
       "title": "Before and after",
       "description": "Sentinel Hill, never flown to: its name and cost alone, then with \"Flight time: ~1:09, lands 12:04 AM (estimate)\", and the timer bar on the way there"
+    },
+    {
+      "file": "labels.png",
+      "title": "Times on the flight map",
+      "description": "The time under every point you can fly to, ~ for an estimate. Off by default: turn it on with /meioflighttimes labels on"
     },
     {
       "file": "detour.png",
